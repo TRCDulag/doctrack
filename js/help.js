@@ -67,7 +67,7 @@ const Help = (() => {
 
   let shot = null;   // { data: 'data:image/jpeg;base64,...', kb }
   let requestId = null, requestPrint = '', sending = false;   // one id per message: reused on a retry only while the message, topic and screenshot are unchanged; cleared once sent
-  const printOf = (topic, text, pic) => JSON.stringify([topic, text, pic ? pic.data.length + ':' + pic.data.slice(-64) : '']);
+  const printOf = (topic, text, pic, who) => JSON.stringify([topic, text, pic ? pic.data.length + ':' + pic.data.slice(-64) : '', who || []]);
   const newId = () => {
     const a = new Uint8Array(12);
     (window.crypto || window.msCrypto).getRandomValues(a);
@@ -285,7 +285,7 @@ const Help = (() => {
     const need = [['first', 'Please type your first name.'], ['last', 'Please type your last name.'], ['office', 'Please type your office or section.'], ['message', 'Please type your message.']];
     for (const [k, m] of need) if (!f[k].value.trim()) { err.textContent = m; f[k].focus(); return; }
     const topic = f.topic.value, where = location.hash || '#/';
-    const print = printOf(topic, f.message.value.trim(), shot);
+    const print = printOf(topic, f.message.value.trim(), shot, [f.first.value.trim(), f.last.value.trim(), f.office.value.trim(), f.contact.value.trim()]);
     if (!requestId || print !== requestPrint) { requestId = newId(); requestPrint = print; }   // a different message gets a new id
     const body = { action: 'submitJO', device: 'Document Tracking help menu', jo: {
       requestId,

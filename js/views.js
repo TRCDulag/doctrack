@@ -603,10 +603,11 @@ const Views = (() => {
         '<li>' + esc(p.wrongScans) + ' wrong-office scans</li></ul><p>' + esc(p.stillOpen) + ' documents of ' + year + ' are still open and will stay.</p></div>' +
         '<button class="btn danger" data-go>Archive ' + year + '</button>';
       out.querySelector('[data-go]').onclick = async ev => {
+        const goBtn = ev.currentTarget;   // read before the await: currentTarget is cleared once the handler yields
         const ok = await confirmBox('Archive ' + year + '?',
           'The finished documents of ' + year + ' will be moved out of this Sheet into their own archive file. A backup is made first. People who look up one of those numbers will be told it was archived. This cannot be undone from the app. Go ahead?', 'Archive ' + year, true);
         if (!ok) return;
-        busy(ev.currentTarget, async () => {
+        busy(goBtn, async () => {
           const r = await Api.call('archiveYear', { year, confirm: true });
           const result = '<div class="notice ' + (r.partial ? 'warn' : '') + '"><p>' + esc(r.message) + '</p><p>' + esc(r.documents) + ' documents, ' + esc(r.routeRows) + ' route lines and ' + esc(r.auditRows) + ' audit lines moved.</p>' +
             (r.partial ? '<p>It stopped to stay within the time limit. Press Check, then Archive ' + year + ' again to continue.</p>' : '') +
