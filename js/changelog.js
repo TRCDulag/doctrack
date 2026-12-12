@@ -8,6 +8,18 @@
  */
 window.CHANGELOG = [
   {
+    version: '1.7.0',
+    date: '2026-12-12',
+    update: 'App files and Apps Script. Paste the new Code.gs, run setup once in the editor to approve the new permissions, then deploy a new version.',
+    changes: [
+      'ICTU can now back up the whole Sheet with one button, or every night by itself. The newest 30 backups are kept in a private Drive folder.',
+      'ICTU can move a finished year to its own archive file. Open documents stay. Looking up an archived number says where it went.',
+      'Looking up and logging documents is faster.',
+      'Fixed: a Need help? message you changed after a failed send could be mistaken for the old one and dropped. The message box is also locked while sending.',
+      'The Need help? button now says when the ICT app gave an odd answer, instead of saying there is no connection.',
+    ],
+  },
+  {
     version: '1.6.0',
     date: '2026-12-12',
     update: 'App files and Apps Script. Paste the new Code.gs, then deploy a new version.',
