@@ -144,6 +144,7 @@ const Help = (() => {
       const it = [...((e.clipboardData && e.clipboardData.items) || [])].find(i => i.kind === 'file' && /^image\//.test(i.type));
       if (!it) return;
       e.preventDefault();
+      if (sending) return;   // the picture is locked while a message is sending
       fromBlob(it.getAsFile(), f);
     });
   }

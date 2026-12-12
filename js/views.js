@@ -597,7 +597,7 @@ const Views = (() => {
     box.querySelector('[data-check]').onclick = e => busy(e.currentTarget, async () => {
       const year = Number(box.querySelector('[data-year]').value);
       const p = await Api.call('archivePreview', { year });
-      if (!p.documents && !p.auditRows) { out.innerHTML = '<p class="notice">Nothing to archive for ' + year + '.' + (p.stillOpen ? ' ' + esc(p.stillOpen) + ' open documents stay.' : '') + '</p>'; return; }
+      if (!p.documents && !p.auditRows && !p.routeRows && !p.wrongScans) { out.innerHTML = '<p class="notice">Nothing to archive for ' + year + '.' + (p.stillOpen ? ' ' + esc(p.stillOpen) + ' open documents stay.' : '') + '</p>'; return; }
       out.innerHTML = '<div class="notice"><p><b>' + year + ' would move:</b></p><ul>' +
         '<li>' + esc(p.documents) + ' finished documents</li><li>' + esc(p.routeRows) + ' route lines</li><li>' + esc(p.auditRows) + ' audit lines</li>' +
         '<li>' + esc(p.wrongScans) + ' wrong-office scans</li></ul><p>' + esc(p.stillOpen) + ' documents of ' + year + ' are still open and will stay.</p></div>' +
