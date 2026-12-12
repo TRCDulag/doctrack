@@ -8,6 +8,17 @@
  */
 window.CHANGELOG = [
   {
+    version: '1.6.0',
+    date: '2026-12-12',
+    update: 'App files and Apps Script. Paste the new Code.gs, then deploy a new version.',
+    changes: [
+      'Messages sent from the Need help? button now go to the ICT app that ICTU uses. You still get a job order number.',
+      'Signing in is safer. After 5 wrong tries, wait 15 minutes and try again, or ask ICTU. The account unlocks by itself.',
+      'If sending a help message takes too long, the app now tells you and lets you try again.',
+      'Fixed a rare case where two people saving at the same moment could overwrite a line in the log.',
+    ],
+  },
+  {
     version: '1.5.9',
     date: '2026-11-11',
     update: 'App files only. No Apps Script change.',
