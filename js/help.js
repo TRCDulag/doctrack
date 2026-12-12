@@ -2,15 +2,18 @@
  * help.js: the "Need help?" button at the bottom right, with the ICT helper and four choices:
  * FAQs, ICT Job Order, Contact Info and About the App. Same helper as the TRC HRMIS.
  *
- * Messages from Contact Info go to the ICT Inventory and PMS app as a job order request
- * (its public submitJO action, the same one its "Request ICT help" page uses), so the sender gets a JO number.
+ * Messages from Contact Info go to the ICT Inventory and PMS app (the Cloudflare version, ict-pms.trcdulag.workers.dev)
+ * as a job order request (its public submitJO action, the same one its "Request ICT help" page uses),
+ * so the sender gets a JO number. Each message carries a requestId made once and reused on a retry,
+ * so the ICT app can ignore a duplicate. The request gives up after 45 seconds.
  * A screenshot can go with it (PMS 1.8.4 or newer): taken of this page, pasted with Ctrl+V, or picked from the device.
  * It is made smaller here (JPEG, at most 1600 px wide) and sent as a data: URL in "screenshot".
  * Looks are in css/app.css under "Need help?".
  */
 const Help = (() => {
-  const PMS_URL = 'https://script.google.com/macros/s/AKfycbyZfBU_2nFesgP3UQRnoyDDf0ZXaLA_psBQwwNGXeuE-1RokPMd4SaEZWSWl7GUD6gDog/exec';
-  const JO_URL = 'https://trcdulag.github.io/ict-inventory-pms/#request';
+  const PMS_URL = 'https://ict-pms.trcdulag.workers.dev/api';
+  const JO_URL = 'https://ict-pms.trcdulag.workers.dev/#request';
+  const SEND_TIMEOUT_MS = 45000;
   const ICTU = { email: 'jhedd@pm.me', phone: '0935 449 6460', hours: 'Monday to Friday, 8:00 AM to 5:00 PM' };
   const APP_TOPICS = ['Problem with Document Tracking', 'Account, password or PIN', 'Suggestion for Document Tracking'];
 
@@ -63,6 +66,12 @@ const Help = (() => {
   }
 
   let shot = null;   // { data: 'data:image/jpeg;base64,...', kb }
+  let requestId = null, sending = false;   // one id per message: made on the first try, reused on a retry, cleared once sent
+  const newId = () => {
+    const a = new Uint8Array(12);
+    (window.crypto || window.msCrypto).getRandomValues(a);
+    return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+  };
 
   // Any picture (file, pasted, or a video frame) is drawn on a canvas and saved as a smaller JPEG.
   function shrink(src, w, h) {
@@ -269,29 +278,35 @@ const Help = (() => {
 
   async function send(e) {
     e.preventDefault();
+    if (sending) return;   // a second press while sending does nothing
     const f = e.target, err = f.querySelector('#hd-mail-err'), ok = f.querySelector('#hd-mail-ok'), btn = f.querySelector('#hd-send');
     err.textContent = ''; ok.textContent = '';
     const need = [['first', 'Please type your first name.'], ['last', 'Please type your last name.'], ['office', 'Please type your office or section.'], ['message', 'Please type your message.']];
     for (const [k, m] of need) if (!f[k].value.trim()) { err.textContent = m; f[k].focus(); return; }
     const topic = f.topic.value, where = location.hash || '#/';
+    if (!requestId) requestId = newId();
     const body = { action: 'submitJO', device: 'Document Tracking help menu', jo: {
+      requestId,
       lastName: f.last.value.trim(), firstName: f.first.value.trim(), unit: f.office.value.trim(), contact: f.contact.value.trim(),
       mode: 'Online', others: 'Document Tracking help menu: ' + topic, equipment: APP_TOPICS.indexOf(topic) >= 0 ? 'Document Tracking' : '',
       description: f.message.value.trim().slice(0, 1400) + ' (Document Tracking ' + (App.VERSION) + ', screen ' + where + ')', urgent: 'No' } };
     if (shot) body.screenshot = { name: 'screenshot.jpg', type: 'image/jpeg', data: shot.data };
-    btn.disabled = true; btn.textContent = 'Sending…';
+    sending = true; btn.disabled = true; btn.textContent = 'Sending…';
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), SEND_TIMEOUT_MS);
     try {
-      const res = await fetch(PMS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+      const res = await fetch(PMS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctl.signal });
       const j = await res.json();
       if (!j.ok) throw new Error(j.error || 'Not sent.');
       ok.textContent = 'Sent. Your job order number is ' + j.jo + '. ICTU will get back to you.' +
         (shot && j.screenshot !== true ? ' The screenshot did not go through, so please describe what you saw, or show it to ICTU.' : '');
       f.message.value = '';
+      requestId = null;   // the next message gets a new id
       setShot(null, f);
     } catch (x) {
-      err.textContent = (x instanceof SyntaxError || x instanceof TypeError ? 'No connection to the ICT app.' : x.message) +
+      err.textContent = x && x.name === 'AbortError' ? 'The ICT app took too long to answer. Please try again, or call ' + ICTU.phone + '.' :
+        (x instanceof SyntaxError || x instanceof TypeError ? 'No connection to the ICT app.' : x.message) +
         ' Please try again, or call ' + ICTU.phone + '.';
-    } finally { btn.disabled = false; btn.textContent = 'Send to ICT'; }
+    } finally { clearTimeout(timer); sending = false; btn.disabled = false; btn.textContent = 'Send to ICT'; }
   }
 
   return { mount };

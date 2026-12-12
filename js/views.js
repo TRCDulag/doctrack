@@ -661,7 +661,7 @@ const Views = (() => {
         '<button class="btn secondary" data-k="pin">Reset PIN</button>' +
         '<button class="btn secondary" data-k="signature">Clear stored signature and PIN</button>' +
         (u.status === 'Disabled' ? '<button class="btn" data-k="enable">Enable account</button>' : '<button class="btn danger" data-k="disable">Disable account</button>') +
-        (u.status === 'Locked' ? '<button class="btn" data-k="enable">Unlock account</button>' : '') + '</div>',
+        (u.status !== 'Disabled' ? '<button class="btn secondary" data-k="enable">Unlock account</button>' : '') + '</div>',
       onOpen: (box, close) => {
         box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
           const k = b.dataset.k; close();
