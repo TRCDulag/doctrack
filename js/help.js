@@ -66,7 +66,8 @@ const Help = (() => {
   }
 
   let shot = null;   // { data: 'data:image/jpeg;base64,...', kb }
-  let requestId = null, sending = false;   // one id per message: made on the first try, reused on a retry, cleared once sent
+  let requestId = null, requestPrint = '', sending = false;   // one id per message: reused on a retry only while the message, topic and screenshot are unchanged; cleared once sent
+  const printOf = (topic, text, pic) => JSON.stringify([topic, text, pic ? pic.data.length + ':' + pic.data.slice(-64) : '']);
   const newId = () => {
     const a = new Uint8Array(12);
     (window.crypto || window.msCrypto).getRandomValues(a);
@@ -284,14 +285,17 @@ const Help = (() => {
     const need = [['first', 'Please type your first name.'], ['last', 'Please type your last name.'], ['office', 'Please type your office or section.'], ['message', 'Please type your message.']];
     for (const [k, m] of need) if (!f[k].value.trim()) { err.textContent = m; f[k].focus(); return; }
     const topic = f.topic.value, where = location.hash || '#/';
-    if (!requestId) requestId = newId();
+    const print = printOf(topic, f.message.value.trim(), shot);
+    if (!requestId || print !== requestPrint) { requestId = newId(); requestPrint = print; }   // a different message gets a new id
     const body = { action: 'submitJO', device: 'Document Tracking help menu', jo: {
       requestId,
       lastName: f.last.value.trim(), firstName: f.first.value.trim(), unit: f.office.value.trim(), contact: f.contact.value.trim(),
       mode: 'Online', others: 'Document Tracking help menu: ' + topic, equipment: APP_TOPICS.indexOf(topic) >= 0 ? 'Document Tracking' : '',
       description: f.message.value.trim().slice(0, 1400) + ' (Document Tracking ' + (App.VERSION) + ', screen ' + where + ')', urgent: 'No' } };
     if (shot) body.screenshot = { name: 'screenshot.jpg', type: 'image/jpeg', data: shot.data };
+    const locked = [f.topic, f.message, f.querySelector('#hd-shot-take'), f.querySelector('#hd-shot-pick'), f.querySelector('#hd-shot-del')].filter(Boolean);
     sending = true; btn.disabled = true; btn.textContent = 'Sending…';
+    locked.forEach(c => { c.disabled = true; });
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), SEND_TIMEOUT_MS);
     try {
       const res = await fetch(PMS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctl.signal });
@@ -300,13 +304,18 @@ const Help = (() => {
       ok.textContent = 'Sent. Your job order number is ' + j.jo + '. ICTU will get back to you.' +
         (shot && j.screenshot !== true ? ' The screenshot did not go through, so please describe what you saw, or show it to ICTU.' : '');
       f.message.value = '';
-      requestId = null;   // the next message gets a new id
+      requestId = null; requestPrint = '';   // the next message gets a new id
       setShot(null, f);
     } catch (x) {
-      err.textContent = x && x.name === 'AbortError' ? 'The ICT app took too long to answer. Please try again, or call ' + ICTU.phone + '.' :
-        (x instanceof SyntaxError || x instanceof TypeError ? 'No connection to the ICT app.' : x.message) +
-        ' Please try again, or call ' + ICTU.phone + '.';
-    } finally { clearTimeout(timer); sending = false; btn.disabled = false; btn.textContent = 'Send to ICT'; }
+      const again = ' Please try again, or call ' + ICTU.phone + '.';
+      err.textContent = x && x.name === 'AbortError' ? 'The ICT app took too long to answer.' + again :
+        x instanceof TypeError ? 'No connection to the ICT app.' + again :
+        x instanceof SyntaxError ? 'The ICT app sent an unexpected answer.' + again :
+        ((x && x.message) || 'Not sent.') + again;
+    } finally {
+      clearTimeout(timer); sending = false; btn.disabled = false; btn.textContent = 'Send to ICT';
+      locked.forEach(c => { c.disabled = false; });
+    }
   }
 
   return { mount };

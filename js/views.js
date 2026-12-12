@@ -107,7 +107,7 @@ const Views = (() => {
       out.innerHTML = '<div class="card"><h2>' + title + ' ' + count(r.total) + (r.total > r.docs.length ? ' <span class="muted small">newest ' + r.docs.length + ' shown</span>' : '') + '</h2>' +
         (note ? '<p class="small muted" style="margin-top:-6px">' + note + '</p>' : '') +
         (r.docs.length ? '<ul class="list">' + r.docs.map(d => docItem(d, esc(d.loggedAt))).join('') + '</ul>'
-          : (q ? emptyBox('No document found.', 'Check the number, or try words from the title.')
+          : (r.archived ? emptyBox(esc(r.archived)) : q ? emptyBox('No document found.', 'Check the number, or try words from the title.')
             : emptyBox('No documents yet.'))) + '</div>';
       wireItems(out);
     };
@@ -534,7 +534,9 @@ const Views = (() => {
       '<div class="card"><h2>Offices</h2><div data-offices>' + loading + '</div>' +
       '<div class="row" style="margin-top:10px"><input type="text" class="grow" placeholder="New office name\u2026" data-new-office>' +
       '<input type="text" style="max-width:110px" placeholder="Code\u2026" data-new-code><button class="btn secondary" data-add-office>Add</button></div></div>' +
+      '<div class="card" data-backup><h2>Backup and archive</h2>' + loading + '</div>' +
       '<p class="small muted">Document types, actions and return reasons are edited in the Lists tab of the Google Sheet.</p>';
+    backupCard(el.querySelector('[data-backup]'));
     const [users, offices] = await Promise.all([Api.call('listUsers'), Api.call('listOffices')]);
     const drawUsers = () => {
       const q = el.querySelector('[data-q]').value.toLowerCase();
@@ -562,6 +564,57 @@ const Views = (() => {
       }).catch(error);
     };
     el.querySelector('[data-new]').onclick = () => userForm(null, () => admin(el));
+  }
+
+  // ---------------- backup and archive (Admin) ----------------
+  async function backupCard(box, note) {
+    let st;
+    try { st = await Api.call('backupStatus'); } catch (e) { box.innerHTML = '<h2>Backup and archive</h2><div class="notice warn">' + esc(e.message) + '</div>'; return; }
+    const thisYear = new Date().getFullYear();
+    const years = []; for (let y = thisYear - 1; y >= thisYear - 6; y--) years.push(y);
+    const daily = st.dailyOn === null ? 'Not set up yet' : st.dailyOn ? 'On, every night at about 1:00 AM' : 'Off';
+    box.innerHTML = '<h2>Backup and archive</h2>' +
+      '<p>A backup is a full copy of this Sheet, kept in a private Drive folder. The newest ' + esc(st.keep) + ' are kept.</p>' +
+      '<dl class="kv"><dt>Last backup</dt><dd>' + (st.last ? esc(st.last) : 'No backup yet') + '</dd>' +
+      '<dt>Daily backup</dt><dd>' + esc(daily) + '</dd>' +
+      '<dt>Backups kept</dt><dd>' + esc(st.kept) + '</dd>' +
+      '<dt>Folder</dt><dd>' + (st.folderUrl ? '<a href="' + esc(st.folderUrl) + '" target="_blank" rel="noopener">Open the backup folder</a>' : 'Made on the first backup') + '</dd></dl>' +
+      (st.folderShared ? '<p class="notice warn">The backup folder is shared. Make it private in Google Drive.</p>' : '') +
+      '<div class="row"><button class="btn" data-bk>Back up now</button>' +
+      '<button class="btn secondary" data-daily>' + (st.dailyOn ? 'Turn daily backup off' : 'Turn daily backup on') + '</button></div>' +
+      '<h3 style="margin-top:18px">Archive a year</h3>' +
+      '<p class="small muted">Moves the finished documents of a past year, with their route and audit lines, to their own Sheet in the backup folder. This keeps the app quick. Documents still open stay where they are. Only years before ' + thisYear + ' can be archived.</p>' +
+      '<div class="row"><select data-year aria-label="Year to archive">' + years.map(y => '<option>' + y + '</option>').join('') + '</select>' +
+      '<button class="btn secondary" data-check>Check</button></div><div data-arc></div>';
+    box.querySelector('[data-bk]').onclick = e => busy(e.currentTarget, async () => {
+      await Api.call('backupNow'); toast('Backed up.'); backupCard(box);
+    }).catch(error);
+    box.querySelector('[data-daily]').onclick = e => busy(e.currentTarget, async () => {
+      await Api.call('setDailyBackup', { on: !st.dailyOn }); toast(st.dailyOn ? 'Daily backup is off.' : 'Daily backup is on.'); backupCard(box);
+    }).catch(error);
+    const out = box.querySelector('[data-arc]');
+    if (note) out.innerHTML = note;
+    box.querySelector('[data-check]').onclick = e => busy(e.currentTarget, async () => {
+      const year = Number(box.querySelector('[data-year]').value);
+      const p = await Api.call('archivePreview', { year });
+      if (!p.documents && !p.auditRows) { out.innerHTML = '<p class="notice">Nothing to archive for ' + year + '.' + (p.stillOpen ? ' ' + esc(p.stillOpen) + ' open documents stay.' : '') + '</p>'; return; }
+      out.innerHTML = '<div class="notice"><p><b>' + year + ' would move:</b></p><ul>' +
+        '<li>' + esc(p.documents) + ' finished documents</li><li>' + esc(p.routeRows) + ' route lines</li><li>' + esc(p.auditRows) + ' audit lines</li>' +
+        '<li>' + esc(p.wrongScans) + ' wrong-office scans</li></ul><p>' + esc(p.stillOpen) + ' documents of ' + year + ' are still open and will stay.</p></div>' +
+        '<button class="btn danger" data-go>Archive ' + year + '</button>';
+      out.querySelector('[data-go]').onclick = async ev => {
+        const ok = await confirmBox('Archive ' + year + '?',
+          'The finished documents of ' + year + ' will be moved out of this Sheet into their own archive file. A backup is made first. People who look up one of those numbers will be told it was archived. This cannot be undone from the app. Go ahead?', 'Archive ' + year, true);
+        if (!ok) return;
+        busy(ev.currentTarget, async () => {
+          const r = await Api.call('archiveYear', { year, confirm: true });
+          const result = '<div class="notice ' + (r.partial ? 'warn' : '') + '"><p>' + esc(r.message) + '</p><p>' + esc(r.documents) + ' documents, ' + esc(r.routeRows) + ' route lines and ' + esc(r.auditRows) + ' audit lines moved.</p>' +
+            (r.partial ? '<p>It stopped to stay within the time limit. Press Check, then Archive ' + year + ' again to continue.</p>' : '') +
+            (r.fileUrl ? '<p><a href="' + esc(r.fileUrl) + '" target="_blank" rel="noopener">Open the archive file</a></p>' : '') + '</div>';
+          backupCard(box, result);   // reload the status and clear the old Check result
+        }).catch(error);
+      };
+    }).catch(error);
   }
 
   function showTempPassword(username, pw) {
