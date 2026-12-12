@@ -107,7 +107,7 @@ const Views = (() => {
       out.innerHTML = '<div class="card"><h2>' + title + ' ' + count(r.total) + (r.total > r.docs.length ? ' <span class="muted small">newest ' + r.docs.length + ' shown</span>' : '') + '</h2>' +
         (note ? '<p class="small muted" style="margin-top:-6px">' + note + '</p>' : '') +
         (r.docs.length ? '<ul class="list">' + r.docs.map(d => docItem(d, esc(d.loggedAt))).join('') + '</ul>'
-          : (r.archived ? emptyBox(esc(r.archived)) : q ? emptyBox('No document found.', 'Check the number, or try words from the title.')
+          : (q && r.archived ? emptyBox(esc(r.archived)) : q ? emptyBox('No document found.', 'Check the number, or try words from the title.')
             : emptyBox('No documents yet.'))) + '</div>';
       wireItems(out);
     };
@@ -569,7 +569,7 @@ const Views = (() => {
   // ---------------- backup and archive (Admin) ----------------
   async function backupCard(box, note) {
     let st;
-    try { st = await Api.call('backupStatus'); } catch (e) { box.innerHTML = '<h2>Backup and archive</h2><div class="notice warn">' + esc(e.message) + '</div>'; return; }
+    try { st = await Api.call('backupStatus'); } catch (e) { box.innerHTML = '<h2>Backup and archive</h2>' + (note || '') + '<div class="notice warn">' + esc(e.message) + '</div>'; return; }
     const thisYear = new Date().getFullYear();
     const years = []; for (let y = thisYear - 1; y >= thisYear - 6; y--) years.push(y);
     const daily = st.dailyOn === null ? 'Not set up yet' : st.dailyOn ? 'On, every night at about 1:00 AM' : 'Off';

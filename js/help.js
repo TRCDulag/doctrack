@@ -101,7 +101,7 @@ const Help = (() => {
     if (!blob || !/^image\/(png|jpeg|webp|gif|bmp)$/.test(blob.type)) { err.textContent = 'Please choose a picture (PNG or JPG).'; return; }
     if (blob.size > 25e6) { err.textContent = 'That picture is too big. Please choose a smaller one.'; return; }
     const url = URL.createObjectURL(blob), im = new Image();
-    im.onload = () => { setShot(shrink(im, im.naturalWidth, im.naturalHeight), f); URL.revokeObjectURL(url); };
+    im.onload = () => { URL.revokeObjectURL(url); if (sending) return; setShot(shrink(im, im.naturalWidth, im.naturalHeight), f); };   // no picture swap while a message is sending
     im.onerror = () => { err.textContent = 'That picture could not be opened. Please try another one.'; URL.revokeObjectURL(url); };
     im.src = url;
   }
@@ -287,7 +287,7 @@ const Help = (() => {
     const need = [['first', 'Please type your first name.'], ['last', 'Please type your last name.'], ['office', 'Please type your office or section.'], ['message', 'Please type your message.']];
     for (const [k, m] of need) if (!f[k].value.trim()) { err.textContent = m; f[k].focus(); return; }
     const topic = f.topic.value, where = location.hash || '#/';
-    const print = printOf(topic, f.message.value.trim(), shot, [f.first.value.trim(), f.last.value.trim(), f.office.value.trim(), f.contact.value.trim(), where]);
+    const print = printOf(topic, f.message.value.trim().slice(0, 1400), shot, [f.first.value.trim(), f.last.value.trim(), f.office.value.trim(), f.contact.value.trim(), where]);
     if (!requestId || print !== requestPrint) { requestId = newId(); requestPrint = print; }   // a different message gets a new id
     const body = { action: 'submitJO', device: 'Document Tracking help menu', jo: {
       requestId,
