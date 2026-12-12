@@ -67,7 +67,8 @@ const Help = (() => {
 
   let shot = null;   // { data: 'data:image/jpeg;base64,...', kb }
   let requestId = null, requestPrint = '', sending = false;   // one id per message: reused on a retry only while the message, topic and screenshot are unchanged; cleared once sent
-  const printOf = (topic, text, pic, who) => JSON.stringify([topic, text, pic ? pic.data.length + ':' + pic.data.slice(-64) : '', who || []]);
+  const hashOf = str => { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); };   // FNV-1a over the whole picture
+  const printOf = (topic, text, pic, who) => JSON.stringify([topic, text, pic ? pic.data.length + ':' + hashOf(pic.data) : '', who || []]);
   const newId = () => {
     const a = new Uint8Array(12);
     (window.crypto || window.msCrypto).getRandomValues(a);
@@ -285,7 +286,7 @@ const Help = (() => {
     const need = [['first', 'Please type your first name.'], ['last', 'Please type your last name.'], ['office', 'Please type your office or section.'], ['message', 'Please type your message.']];
     for (const [k, m] of need) if (!f[k].value.trim()) { err.textContent = m; f[k].focus(); return; }
     const topic = f.topic.value, where = location.hash || '#/';
-    const print = printOf(topic, f.message.value.trim(), shot, [f.first.value.trim(), f.last.value.trim(), f.office.value.trim(), f.contact.value.trim()]);
+    const print = printOf(topic, f.message.value.trim(), shot, [f.first.value.trim(), f.last.value.trim(), f.office.value.trim(), f.contact.value.trim(), where]);
     if (!requestId || print !== requestPrint) { requestId = newId(); requestPrint = print; }   // a different message gets a new id
     const body = { action: 'submitJO', device: 'Document Tracking help menu', jo: {
       requestId,
