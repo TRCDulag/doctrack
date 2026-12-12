@@ -71,7 +71,7 @@ const Print = (() => {
         ? dt(s.receivedBy) + (s.receivedFor ? '<br><small>for ' + dt(s.receivedFor) + '</small>' : '') +
           (s.signature ? '<img class="sig" src="' + s.signature + '" alt="signature">' : '') + '<small>' + dt(s.signMethod) + '</small>'
         : '<i>Not yet received</i>';
-      const held = s.releasedAt ? UI.minutes(s.heldMinutes) : (s.receivedAt ? UI.minutes((r.printedAtMs - s.receivedAtMs) / 60000) + ' so far' : '');
+      const held = s.releasedAt ? OfficeTime.format(s.heldOffice) : (s.receivedAt ? OfficeTime.format(OfficeTime.between(s.receivedAtMs, r.printedAtMs)) + ' so far' : '');
       const outcome = s.releasedAt
         ? dt(s.action) + (s.returnReason ? '<br><small>' + dt(s.returnReason) + '</small>' : '') +
           '<br><small>' + dt(s.outcome) + ', ' + dt(s.releasedAt) + '</small>' + (s.remarks ? '<br><small>Remarks: ' + dt(s.remarks) + '</small>' : '')
@@ -83,7 +83,7 @@ const Print = (() => {
 
     let pendingLine = 'This document is ' + dt(d.status).toLowerCase() + '.';
     if (d.status === 'In Transit') pendingLine = 'Sent to <b>' + dt(d.currentOffice) + '</b> on ' + dt(last.sentAt) + ' and <b>not yet received</b> (' + UI.minutes((r.printedAtMs - last.sentAtMs) / 60000) + ').';
-    if (d.status === 'Received') pendingLine = 'Pending at <b>' + dt(d.currentOffice) + '</b>, received ' + dt(last.receivedAt) + ' by ' + dt(last.receivedBy) + ' (' + UI.minutes((r.printedAtMs - last.receivedAtMs) / 60000) + ' so far).';
+    if (d.status === 'Received') pendingLine = 'Pending at <b>' + dt(d.currentOffice) + '</b>, received ' + dt(last.receivedAt) + ' by ' + dt(last.receivedBy) + ' (' + OfficeTime.format(OfficeTime.between(last.receivedAtMs, r.printedAtMs)) + ' office hours so far).';
 
     const html = '<div class="rep" style="position:relative">' +
       '<img class="hdr" src="' + UI.esc(cfg.logos.headerBlack) + '" alt="" width="1600" height="179">' +
@@ -99,8 +99,8 @@ const Print = (() => {
       '<tr><td>Current Status</td><td>' + pendingLine + '</td></tr>' +
       '</table>' +
       '<table><thead><tr><th style="width:7mm">#</th><th>Office</th><th>Received by / signature</th><th style="width:27mm">Date &amp; time received</th>' +
-      '<th>Action / outcome</th><th style="width:18mm">Time held</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-      '<div class="small" style="margin:-2mm 0 4mm;font-size:8pt;color:#444">Only offices the document has reached are listed. The next office is chosen by the office that releases it.</div>' +
+      '<th>Action / outcome</th><th style="width:20mm">Time held (office hours)</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="small" style="margin:-2mm 0 4mm;font-size:8pt;color:#444">Time held counts 8:00 AM to 5:00 PM, Monday to Friday only, without holidays. Only offices the document has reached are listed. The next office is chosen by the office that releases it.</div>' +
       '<div class="box"><b>Follow-up inquiry' + (pendingOffice ? ' to ' + dt(pendingOffice) : '') + '</b>Remarks / action to be taken / expected release date:</div>' +
       '<div class="sigs"><div>Inquired by (name, signature, date)</div><div>Acknowledged by ' + (pendingOffice ? dt(pendingOffice) + ' ' : '') + '(name, signature, date)</div></div>' +
       '<div class="foot"><span>Printed by ' + dt(r.printedBy) + ', ' + dt(r.printedAt) + '. System-generated from the ' + dt(cfg.appName) + ' app.</span><span>' + dt(d.trk) + '</span></div>' +

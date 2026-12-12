@@ -78,7 +78,7 @@ const Views = (() => {
       (docs.length ? '<ul class="list">' + docs.map(d => docItem(d, right(d))).join('') + '</ul>' : emptyBox(emptyTitle)) + '</div>';
     el.querySelector('[data-body]').innerHTML =
       sec('To receive', toReceive, d => 'sent ' + esc(since(d.statusSinceMs)) + ' ago', 'No documents to receive.', true) +
-      sec('On hand', onHand, d => 'held ' + esc(since(d.statusSinceMs)), 'No documents on hand.');
+      sec('On hand', onHand, d => 'held ' + esc(OfficeTime.format(OfficeTime.between(d.statusSinceMs))) + ' (office hours)', 'No documents on hand.');
     wireItems(el);
   }
 
@@ -154,8 +154,8 @@ const Views = (() => {
         ', ' + esc(s.receivedAt) + ' &middot; ' + esc(s.signMethod) + (s.transitMinutes != null ? ' &middot; in transit ' + minutes(s.transitMinutes) : '') + '</div>';
       else if (s === last && open) meta += '<div class="meta"><b>Not yet received</b> &middot; ' + since(s.sentAtMs) + ' so far</div>';
       if (s.releasedAt) meta += '<div class="meta">' + esc(s.action) + (s.returnReason ? ': ' + esc(s.returnReason) : '') + ' &rarr; <b>' + esc(s.outcome) + '</b>, ' +
-        esc(s.releasedAt) + ' &middot; held ' + minutes(s.heldMinutes) + '</div>' + (s.remarks ? '<div class="meta">Remarks: ' + esc(s.remarks) + '</div>' : '');
-      else if (s.receivedAt && open) meta += '<div class="meta"><b>Pending action</b> &middot; held ' + since(s.receivedAtMs) + ' so far</div>';
+        esc(s.releasedAt) + ' &middot; held ' + OfficeTime.format(s.heldOffice) + ' (office hours)</div>' + (s.remarks ? '<div class="meta">Remarks: ' + esc(s.remarks) + '</div>' : '');
+      else if (s.receivedAt && open) meta += '<div class="meta"><b>Pending action</b> &middot; held ' + OfficeTime.format(OfficeTime.between(s.receivedAtMs)) + ' so far (office hours)</div>';
       return '<li class="' + cls + (s.movement === 'Returned' ? ' ret' : '') + '"' + (cls === 'now' ? ' aria-current="step"' : '') + '><div class="office">' + s.stop + '. ' + esc(s.toOffice) +
         (cls === 'now' ? '<span class="now-tag">Now</span>' : '') + '</div>' + meta + '</li>';
     }).join('');
@@ -386,7 +386,7 @@ const Views = (() => {
       const f = el.querySelector('[data-filter]').value;
       const docs = r.docs.filter(d => !f || (f === 'open' ? (d.status === 'In Transit' || d.status === 'Received') : d.status === f));
       el.querySelector('[data-body]').innerHTML = docs.length ? '<ul class="list">' + docs.map(d => docItem(d,
-        (d.status === 'In Transit' || d.status === 'Received') ? esc(since(d.statusSinceMs)) + ' there' : esc(d.statusSince))).join('') + '</ul>'
+        (d.status === 'In Transit' || d.status === 'Received') ? (d.status === 'Received' ? esc(OfficeTime.format(OfficeTime.between(d.statusSinceMs))) + ' there (office hours)' : esc(since(d.statusSinceMs)) + ' there') : esc(d.statusSince))).join('') + '</ul>'
         : emptyBox(f ? 'No documents with this status.' : 'No documents sent yet.');
       wireItems(el);
     };
@@ -415,8 +415,8 @@ const Views = (() => {
       const t = s.totals;
       out.innerHTML = '<div class="stats">' + [['Logged', t.logged], ['In transit', t.inTransit], ['Received, pending', t.received], ['Completed', t.completed], ['Voided', t.voided]]
         .map(x => '<div class="stat"><b>' + x[1] + '</b><span>' + x[0] + '</span></div>').join('') + '</div>' +
-        '<div class="card"><h2>Time held per office</h2><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Office</th><th class="num">Received</th><th class="num">Average time held</th><th class="num">Pending now</th><th class="num">Returns made</th></tr></thead><tbody>' +
-        (s.offices.map(o => '<tr><td>' + esc(o.office) + '</td><td class="num">' + o.received + '</td><td class="num">' + (o.avgHeldMinutes == null ? '<span class="muted">\u2013</span>' : minutes(o.avgHeldMinutes)) +
+        '<div class="card"><h2>Time held per office</h2><p class="small muted">Time held counts 8:00 AM to 5:00 PM, Monday to Friday only, without the no-work days.</p><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Office</th><th class="num">Received</th><th class="num">Average time held (office hours)</th><th class="num">Pending now</th><th class="num">Returns made</th></tr></thead><tbody>' +
+        (s.offices.map(o => '<tr><td>' + esc(o.office) + '</td><td class="num">' + o.received + '</td><td class="num">' + (o.avgHeldMinutes == null ? '<span class="muted">\u2013</span>' : OfficeTime.format(o.avgHeldMinutes)) +
           '</td><td class="num">' + o.pending + '</td><td class="num">' + o.returnsMade + '</td></tr>').join('') || '<tr><td colspan="5" class="muted">No office has received documents in these dates.</td></tr>') +
         '</tbody></table></div></div>' +
         (s.reasons.length ? '<div class="card"><h2>Return reasons</h2><table class="tbl"><tbody>' + s.reasons.map(x => '<tr><td>' + esc(x.reason) + '</td><td class="num" style="width:60px">' + x.count + '</td></tr>').join('') + '</tbody></table></div>' : '') +
@@ -534,9 +534,11 @@ const Views = (() => {
       '<div class="card"><h2>Offices</h2><div data-offices>' + loading + '</div>' +
       '<div class="row" style="margin-top:10px"><input type="text" class="grow" placeholder="New office name\u2026" data-new-office>' +
       '<input type="text" style="max-width:110px" placeholder="Code\u2026" data-new-code><button class="btn secondary" data-add-office>Add</button></div></div>' +
+      '<div class="card" data-hours><h2>Office hours and No-work days</h2>' + loading + '</div>' +
       '<div class="card" data-backup><h2>Backup and archive</h2>' + loading + '</div>' +
       '<p class="small muted">Document types, actions and return reasons are edited in the Lists tab of the Google Sheet.</p>';
     backupCard(el.querySelector('[data-backup]'));
+    hoursCard(el.querySelector('[data-hours]'));
     const [users, offices] = await Promise.all([Api.call('listUsers'), Api.call('listOffices')]);
     const drawUsers = () => {
       const q = el.querySelector('[data-q]').value.toLowerCase();
@@ -564,6 +566,49 @@ const Views = (() => {
       }).catch(error);
     };
     el.querySelector('[data-new]').onclick = () => userForm(null, () => admin(el));
+  }
+
+  // ---------------- office hours and no-work days (Admin) ----------------
+  // Every change is saved at once (the whole list is sent), then the page's copy used for "so far" counts is refreshed.
+  async function hoursCard(box) {
+    let days;
+    try { days = (await Api.call('noWorkDays')).days; }
+    catch (e) { box.innerHTML = '<h2>Office hours and No-work days</h2><div class="notice warn">' + esc(e.message) + '</div>'; return; }
+    const year = new Date().getFullYear();
+    const years = [year - 1, year, year + 1];
+    const save = async list => {
+      const r = await Api.call('saveNoWorkDays', { days: list });
+      await App.refreshConfig(); days = r.days; draw();
+    };
+    const draw = () => {
+      box.innerHTML = '<h2>Office hours and No-work days</h2>' +
+        '<p>Time held counts 8:00 AM to 5:00 PM, Monday to Friday only.</p>' +
+        '<p class="small muted">Weekends and the days below are not counted. This applies to every time held shown in the app, including older documents.</p>' +
+        (days.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Name (optional)</th><th></th></tr></thead><tbody>' +
+          days.map(x => '<tr><td class="mono">' + esc(x.date) + '</td><td>' + esc(x.name) + '</td><td style="text-align:right"><button class="btn ghost" data-rm="' + esc(x.date) + '">Remove</button></td></tr>').join('') + '</tbody></table></div>'
+          : '<p class="empty">No no-work days yet.</p>') +
+        '<div class="row" style="margin-top:10px"><input type="date" data-nd aria-label="Date"><input type="text" class="grow" maxlength="80" placeholder="Name, for example Christmas Day (optional)" data-nn aria-label="Name">' +
+        '<button class="btn secondary" data-add>Add day</button></div>' +
+        '<div class="row" style="margin-top:10px"><select data-hy aria-label="Year">' + years.map(y => '<option' + (y === year ? ' selected' : '') + '>' + y + '</option>').join('') + '</select>' +
+        '<button class="btn secondary" data-ph>Add Philippine holidays for <span data-hyt>' + year + '</span></button></div>' +
+        '<p class="small muted">This adds the regular holidays only. Type in Maundy Thursday, Good Friday, Eid\u2019l Fitr, Eid\u2019l Adha and any special non-working days yourself, as the proclamation gives them.</p>';
+      box.querySelector('[data-hy]').onchange = e => { box.querySelector('[data-hyt]').textContent = e.target.value; };
+      box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => busy(b, () => save(days.filter(x => x.date !== b.dataset.rm))).catch(error));
+      box.querySelector('[data-add]').onclick = e => {
+        const d = box.querySelector('[data-nd]');
+        if (!d.value) return need(d, 'Pick the date.');
+        if (days.some(x => x.date === d.value)) return need(d, 'That date is already on the list.');
+        busy(e.currentTarget, () => save(days.concat([{ date: d.value, name: box.querySelector('[data-nn]').value.trim() }]))).then(() => toast('Day added.')).catch(error);
+      };
+      box.querySelector('[data-ph]').onclick = e => busy(e.currentTarget, async () => {
+        const r = await Api.call('philippineHolidays', { year: Number(box.querySelector('[data-hy]').value) });
+        const have = {}; days.forEach(x => { have[x.date] = 1; });
+        const add = r.days.filter(x => !have[x.date]);
+        if (!add.length) return toast('Those holidays are already on the list.');
+        await save(days.concat(add)); toast(add.length + ' holidays added.');
+      }).catch(error);
+    };
+    draw();
   }
 
   // ---------------- backup and archive (Admin) ----------------
