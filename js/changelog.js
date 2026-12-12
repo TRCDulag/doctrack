@@ -8,6 +8,16 @@
  */
 window.CHANGELOG = [
   {
+    version: '1.8.0',
+    date: '2026-12-12',
+    update: 'App files and Apps Script. Paste the new Code.gs, then deploy a new version.',
+    changes: [
+      'Time held now counts office time only: 8:00 AM to 5:00 PM, Monday to Friday. Nights, weekends and holidays are not counted. It shows in the document page, With my office, Reports and the printed routing status report.',
+      'Older documents are counted the same way, because the time is worked out when it is shown.',
+      'ICTU can keep the no-work days (holidays) in Admin, under Office hours and No-work days, and add the regular Philippine holidays of a year with one button.',
+    ],
+  },
+  {
     version: '1.7.0',
     date: '2026-12-12',
     update: 'App files and Apps Script. Paste the new Code.gs, run setup once in the editor to approve the new permissions, then deploy a new version.',
