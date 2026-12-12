@@ -576,9 +576,15 @@ const Views = (() => {
     catch (e) { box.innerHTML = '<h2>Office hours and No-work days</h2><div class="notice warn">' + esc(e.message) + '</div>'; return; }
     const year = new Date().getFullYear();
     const years = [year - 1, year, year + 1];
+    let saving = false;   // one save at a time, so a quick second click cannot bring back a removed day
     const save = async list => {
-      const r = await Api.call('saveNoWorkDays', { days: list });
-      await App.refreshConfig(); days = r.days; draw();
+      if (saving) { toast('Please wait, still saving.'); return; }
+      saving = true;
+      try {
+        const r = await Api.call('saveNoWorkDays', { days: list });
+        days = r.days; draw();   // the server's list is the truth, even if the refresh below fails
+        try { await App.refreshConfig(); } catch (e) { /* counts on other screens catch up at the next sign-in */ }
+      } finally { saving = false; }
     };
     const draw = () => {
       box.innerHTML = '<h2>Office hours and No-work days</h2>' +

@@ -31,14 +31,14 @@ const OfficeTime = (() => {
   /** Office minutes from one time (ms) to another (ms, default now), using the saved no-work days. */
   const between = (fromMs, toMs) => fromMs ? officeMinutes(manila(fromMs), manila(toMs == null ? Date.now() : toMs), noWork()) : '';
 
-  /** "35 min", "2 h 10 min", "1 office day 2 h" (one office day is 9 hours). */
+  /** "35 min", "2 h 10 min", "1 office day 2 h 5 min" (one office day is 9 hours). */
   function format(m) {
     if (m == null || m === '' || isNaN(m)) return '';
     m = Math.max(0, Math.round(m));
     if (m < 60) return m + ' min';
     if (m < 540) return Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
-    const d = Math.floor(m / 540), h = Math.floor((m % 540) / 60);
-    return d + ' office day' + (d === 1 ? '' : 's') + (h ? ' ' + h + ' h' : '');
+    const d = Math.floor(m / 540), h = Math.floor((m % 540) / 60), r = m % 60;
+    return d + ' office day' + (d === 1 ? '' : 's') + (h ? ' ' + h + ' h' : '') + (r ? ' ' + r + ' min' : '');
   }
 
   return { officeMinutes, manila, between, format };
