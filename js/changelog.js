@@ -8,6 +8,14 @@
  */
 window.CHANGELOG = [
   {
+    version: '1.9.1',
+    date: '2026-12-14',
+    update: 'App files only. No Apps Script change.',
+    changes: [
+      'ICTU staff now see every ICT job order under ICT jobs, since ICTU handles them all. Other offices still see only their own section.',
+    ],
+  },
+  {
     version: '1.9.0',
     date: '2026-12-13',
     update: 'App files and Apps Script. Add the new Ict.gs file and the changed files, set the ICT_KEY Script Property, then deploy a new version.',
