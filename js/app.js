@@ -3,7 +3,7 @@
  * Screens live in views.js; server calls in api.js.
  *
  * Routes (the part after # in the address):
- *   #/inbox  #/track  #/new  #/mine  #/reports  #/account  #/admin  #/doc/DT-2026-10-001
+ *   #/inbox  #/track  #/ict  #/ict/ICTU-2026-0123  #/new  #/mine  #/reports  #/account  #/admin  #/doc/DT-2026-10-001
  */
 const Icons = {
   inbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>',
@@ -16,11 +16,12 @@ const Icons = {
   sign: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17c3-3 5-9 7-9s-1 9 2 9 3-4 5-4 2 3 4 3"/><path d="M3 21h18"/></svg>',
   send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>',
   print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
+  ict: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
   qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v1M14 20h1M17 17h4v4h-4"/></svg>'
 };
 
 const App = (() => {
-  const VERSION = '1.8.0';   // app version, shown on the login box. Keep equal to CACHE_VERSION in sw.js.
+  const VERSION = '1.9.0';   // app version, shown on the login box. Keep equal to CACHE_VERSION in sw.js.
   const cfgFile = window.APP_CONFIG;
   const root = () => document.getElementById('app');
   let installPrompt = null;
@@ -166,6 +167,7 @@ const App = (() => {
   function menu() {
     const roles = state.cfg.roles, role = state.user.role;
     const items = [['#/inbox', 'My office', Icons.inbox], ['#/track', 'Track', Icons.scan]];
+    items.push(['#/ict', 'ICT jobs', Icons.ict]);   // 1.9.0: every signed-in user, any role
     if (role !== roles.VIEWER) items.push(['#/new', 'New', Icons.plus], ['#/mine', 'Sent', Icons.folder]);
     if (role === roles.ADMIN) items.push(['#/reports', 'Reports', Icons.chart]);   // reporting sees all documents: Admin only
     if (role === roles.ADMIN) items.push(['#/admin', 'Admin', Icons.gear]);
@@ -212,15 +214,16 @@ const App = (() => {
     const parts = location.hash.replace(/^#\/?/, '').split('/');
     const name = parts[0] || 'inbox';
     document.querySelectorAll('.nav a').forEach(a => {
-      const on = a.getAttribute('href') === '#/' + (name === 'doc' ? 'track' : name);
+      const on = a.getAttribute('href') === '#/' + (name === 'doc' || (name === 'ict' && parts[1]) ? 'track' : name);
       a.classList.toggle('active', on);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
-    const map = { inbox: Views.inbox, track: Views.track, new: Views.newdoc, mine: Views.mine, reports: Views.reports, account: Views.account, admin: Views.admin };
+    const map = { inbox: Views.inbox, track: Views.track, new: Views.newdoc, mine: Views.mine, reports: Views.reports, account: Views.account, admin: Views.admin, ict: Views.ict };
     window.scrollTo(0, 0);
     try {
       if (name === 'doc') await Views.doc(view, decodeURIComponent(parts[1] || ''));
       else if (name === 'track') await Views.track(view, decodeURIComponent(parts[1] || ''));
+      else if (name === 'ict') await Views.ict(view, decodeURIComponent(parts[1] || ''));
       else await (map[name] || Views.inbox)(view);
     } catch (e) {
       if (e.code === 'E-AUTH-04' || e.code === 'E-AUTH-07') return;

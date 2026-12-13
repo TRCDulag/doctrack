@@ -173,6 +173,8 @@ input:focus, select:focus, textarea:focus { outline: none; box-shadow: 0 0 0 3px
 .badge.received { background: #DCE8F8; color: var(--blue); }
 .badge.completed { background: #D9F0E3; color: #17653F; }
 .badge.voided { background: #EEE; color: #666; text-decoration: line-through; }
+.badge.hold { background: #FFE3C2; color: #7A3E00; }
+.badge.closed { background: #EEE; color: #555; }
 .badge.returned { background: #F8DEDD; color: var(--red); }
 
 .list { list-style: none; margin: 0; padding: 0; }
