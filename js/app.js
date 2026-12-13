@@ -20,7 +20,7 @@ const Icons = {
 };
 
 const App = (() => {
-  const VERSION = '1.9.0';   // app version, shown on the login box. Keep equal to CACHE_VERSION in sw.js.
+  const VERSION = '1.8.0';   // app version, shown on the login box. Keep equal to CACHE_VERSION in sw.js.
   const cfgFile = window.APP_CONFIG;
   const root = () => document.getElementById('app');
   let installPrompt = null;
@@ -158,7 +158,6 @@ const App = (() => {
   async function logout() {
     try { await Api.call('logout'); } catch (e) { /* signing out anyway */ }
     Api.setToken(null); state.user = null; state.cfg = null; clearInterval(badgeTimer); Views.forget(); Api.store.set(CFG_KEY, null);
-    try { localStorage.removeItem('doctrack.ictJOs'); } catch (e) { /* the saved job order list is only a shortcut */ }
     location.hash = '';
     showLogin();
   }

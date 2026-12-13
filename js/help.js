@@ -1,6 +1,6 @@
 /**
  * help.js: the "Need help?" button at the bottom right, with the ICT helper and four choices:
- * FAQs, ICT Job Order, Check an ICT job order, Contact Info and About the App. Same helper as the TRC HRMIS.
+ * FAQs, ICT Job Order, Contact Info and About the App. Same helper as the TRC HRMIS.
  *
  * Messages from Contact Info go to the ICT Inventory and PMS app (the Cloudflare version, ict-pms.trcdulag.workers.dev)
  * as a job order request (its public submitJO action, the same one its "Request ICT help" page uses),
@@ -8,17 +8,12 @@
  * so the ICT app can ignore a duplicate. The request gives up after 45 seconds.
  * A screenshot can go with it (PMS 1.8.4 or newer): taken of this page, pasted with Ctrl+V, or picked from the device.
  * It is made smaller here (JPEG, at most 1600 px wide) and sent as a data: URL in "screenshot".
- * Check an ICT job order (1.9.0): the person types a JO No. and the requester's last name, and the ICT app's public checkJO action
- * answers with the status, the date of the last update and the office, nothing else. JO numbers sent from Contact Info are
- * remembered on this device (localStorage 'doctrack.ictJOs', newest first, 10 at most) so they can be checked again with one tap.
  * Looks are in css/app.css under "Need help?".
  */
 const Help = (() => {
   const PMS_URL = 'https://ict-pms.trcdulag.workers.dev/api';
   const JO_URL = 'https://ict-pms.trcdulag.workers.dev/#request';
   const SEND_TIMEOUT_MS = 45000;
-  const CHECK_TIMEOUT_MS = 20000;
-  const MY_JOS_KEY = 'doctrack.ictJOs', MY_JOS_MAX = 10;
   const ICTU = { email: 'jhedd@pm.me', phone: '0935 449 6460', hours: 'Monday to Friday, 8:00 AM to 5:00 PM' };
   const APP_TOPICS = ['Problem with Document Tracking', 'Account, password or PIN', 'Suggestion for Document Tracking'];
 
@@ -40,7 +35,6 @@ const Help = (() => {
       qa('How do I put the app on my phone or computer?', 'Open the User guide on the login page and see <b>Add the app to your device</b>. It has steps for office computers, Android phones and iPhones.'),
       qa('The app looks old after an update.', 'On a computer, press Ctrl+Shift+R. On a phone, close the app and open it again.'),
       qa('Is my information safe?', 'The app keeps only names, positions, offices, signatures and times, following the Data Privacy Act of 2012. Do not put patient or client names in a document title. Every action is written to an audit trail.'),
-      qa('How do I see what happened to my ICT request?', 'Tap <b>Check an ICT job order</b>. Type the JO number (like <b>ICTU-2026-0001</b>) and the last name of the person who made the request. You will see the status, the date of the last update and the office. Requests you sent from Contact Info on this device are listed there, so you can check them with one tap.'),
       qa('Something is not working. Who do I tell?', 'File an ICT Job Order, or send a message from Contact Info. Say which screen you were on and what you tapped. If there is an error code like E-PIN-01, include it.')
     ].join('');
   }
@@ -54,8 +48,7 @@ const Help = (() => {
       '<li>Gives each document a tracking number and a QR label for its first page.</li>' +
       '<li>Records each receipt with a signature, and each forward, return or completion.</li>' +
       '<li>Shows the full route of a document and where it is now, on any phone or computer.</li>' +
-      '<li>Prints a routing status report, and gives ICTU reports on time held per office.</li>' +
-      '<li>Lets you check the status of an ICT job order from the Need help? menu.</li></ul>' +
+      '<li>Prints a routing status report, and gives ICTU reports on time held per office.</li></ul>' +
       '<h3>Who uses it</h3><p>Every section that sends or receives documents. Section heads and supervisors can check a document even when they are out of the office or on official travel. ICTU manages the accounts.</p>' +
       '<h3>How it runs</h3><p>A web app at <b>tinyurl.com/trcddtrack</b>, with the records kept in the office Google account. It needs an internet connection; mobile data works.</p>' +
       '<h3>Made by</h3><p>Information and Communications Technology Unit (ICTU), DOH TRC Dulag.</p>';
@@ -184,83 +177,10 @@ const Help = (() => {
       '<p class="muted small">Your message goes to the ICT Unit as a job order request, so you get a JO number. Never put passwords or PINs in a message. A screenshot is seen only by ICTU.</p></form>';
   }
 
-  // JO numbers sent from this device, newest first. localStorage can be blocked or full, so every use is wrapped.
-  function myJOs() {
-    try {
-      const a = JSON.parse(localStorage.getItem(MY_JOS_KEY) || '[]');
-      return Array.isArray(a) ? a.filter(x => x && typeof x.jo === 'string' && typeof x.lastName === 'string').slice(0, MY_JOS_MAX) : [];
-    } catch (x) { return []; }
-  }
-  function rememberJO(jo, lastName) {
-    if (!/^ICTU-\d{4}-\d+$/i.test(String(jo || '')) || !String(lastName || '').trim()) return;
-    try {
-      const list = myJOs().filter(x => x.jo.toUpperCase() !== String(jo).toUpperCase());
-      list.unshift({ jo: String(jo), lastName: String(lastName).trim().slice(0, 60) });
-      localStorage.setItem(MY_JOS_KEY, JSON.stringify(list.slice(0, MY_JOS_MAX)));
-    } catch (x) { /* storage blocked or full: the check form still works by typing */ }
-  }
-
-  function checkForm() {
-    return '<form class="hd-mail" id="hd-chk" novalidate>' +
-      '<p class="muted small">See where an ICT job order stands. You will see its status, the date of the last update and the office. Nothing else is shown.</p>' +
-      '<div class="hd-recent" id="hd-chk-recent" hidden><p class="hd-recent-h">Your recent ICT requests</p><div class="hd-chips" id="hd-chk-chips"></div></div>' +
-      '<label for="hd-chk-jo">JO No.</label><input id="hd-chk-jo" name="jo" maxlength="20" placeholder="ICTU-2026-0001" autocomplete="off" autocapitalize="characters">' +
-      '<label for="hd-chk-last">Last name of the requester</label><input id="hd-chk-last" name="last" maxlength="60" autocomplete="off">' +
-      '<p class="hd-err" id="hd-chk-err" role="alert"></p><p class="hd-ok" id="hd-chk-ok" role="status"></p>' +
-      '<div class="actions"><button class="btn" id="hd-chk-go">Check</button></div>' +
-      '<p class="muted small">The last name must be the one on the job order. <a href="' + JO_URL + '" target="_blank" rel="noopener">Open the ICT request page</a></p></form>';
-  }
-
-  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const niceDate = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); return m && MONTHS[+m[2] - 1] ? MONTHS[+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1] : ''; };
-
-  // Fills in the name of a signed-in person and lists the requests sent from this device.
-  function prepCheck(d) {
-    const f = d.querySelector('#hd-chk'), u = App.user, parts = String((u && u.name) || '').trim().split(/\s+/);
-    if (!f.last.value && u && parts.length && parts[0]) f.last.value = parts[parts.length - 1];
-    const box = d.querySelector('#hd-chk-recent'), chips = d.querySelector('#hd-chk-chips'), list = myJOs();
-    chips.textContent = '';
-    box.hidden = !list.length;
-    list.forEach(x => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn ghost hd-chip'; b.textContent = x.jo;
-      b.addEventListener('click', () => { f.jo.value = x.jo; f.last.value = x.lastName; if (f.requestSubmit) f.requestSubmit(); else check({ preventDefault() {}, target: f }); });
-      chips.appendChild(b);
-    });
-  }
-
-  let checking = false;
-  async function check(e) {
-    e.preventDefault();
-    if (checking) return;
-    const f = e.target, err = f.querySelector('#hd-chk-err'), ok = f.querySelector('#hd-chk-ok'), btn = f.querySelector('#hd-chk-go');
-    err.textContent = ''; ok.textContent = '';
-    const jo = f.jo.value.trim(), lastName = f.last.value.trim();
-    if (!jo) { err.textContent = 'Please type the JO No., like ICTU-2026-0001.'; f.jo.focus(); return; }
-    if (!lastName) { err.textContent = 'Please type the last name of the requester.'; f.last.focus(); return; }
-    checking = true; btn.disabled = true; btn.textContent = 'Checking…';
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), CHECK_TIMEOUT_MS);
-    try {
-      const res = await fetch(PMS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'checkJO', jo, lastName }), signal: ctl.signal });
-      const j = await res.json();
-      if (!j || !j.ok || !j.jo) throw new Error((j && j.error) || 'Could not check.');
-      const r = j.jo, when = niceDate(r.updated);
-      ok.textContent = String(r.jo || jo) + ': ' + String(r.status || '') + '.' + (when ? ' Last update ' + when + '.' : '') + (r.office ? ' Office: ' + String(r.office) + '.' : '');   // textContent only: the text comes from the server
-    } catch (x) {
-      const again = ' Please try again, or call ' + ICTU.phone + '.';
-      err.textContent = x && x.name === 'AbortError' ? 'The ICT app took too long to answer.' + again :
-        x instanceof TypeError ? 'No connection to the ICT app.' + again :
-        x instanceof SyntaxError ? 'The ICT app sent an unexpected answer.' + again :
-        ((x && x.message) || 'Could not check.') + (/^No job order|^Type |^Too many|used a lot|busy/.test((x && x.message) || '') ? '' : again);
-    } finally {
-      clearTimeout(timer); checking = false; btn.disabled = false; btn.textContent = 'Check';
-    }
-  }
-
   const dialog = (id, kind, title, body) => '<dialog class="hd-dlg" id="' + id + '" aria-labelledby="' + id + '-t"><div class="hd-dlg-head c-' + kind + '"><span class="hd-dot">' + ico(kind) + '</span>' +
     '<h2 id="' + id + '-t">' + title + '</h2><button type="button" class="hd-x" data-hd-dclose aria-label="Close">' + ico('close') + '</button></div><div class="hd-dlg-body">' + body + '</div></dialog>';
 
-  const opt = (n, kind, label, say, attrs, pose) => '<li class="o' + n + '"><' + (attrs ? 'a' : 'button type="button"') + ' class="hd-opt c-' + kind + '" data-pose="' + (pose || kind) + '" data-say="' + say + '"' +
+  const opt = (n, kind, label, say, attrs) => '<li class="o' + n + '"><' + (attrs ? 'a' : 'button type="button"') + ' class="hd-opt c-' + kind + '" data-pose="' + kind + '" data-say="' + say + '"' +
     (attrs || ' data-hd-open="hd-' + kind + '"') + '><span class="hd-dot">' + ico(kind) + '</span><span class="hd-lbl">' + label + '</span></' + (attrs ? 'a' : 'button') + '></li>';
 
   function mount() {
@@ -276,13 +196,11 @@ const Help = (() => {
       '<ul class="hd-menu" role="list">' +
       opt(1, 'faq', 'FAQs', 'Got a question? The common ones are here.') +
       opt(2, 'jo', 'ICT Job Order', 'Something not working? File a job order.', ' href="' + JO_URL + '" target="_blank" rel="noopener"') +
-      opt(3, 'check', 'Check an ICT job order', 'Filed a job order already? See where it stands.', '', 'jo') +
-      opt(4, 'contact', 'Contact Info', 'Need ICTU? Send us a message or call.') +
-      opt(5, 'about', 'About the App', 'Want to know more about Document Tracking?') +
+      opt(3, 'contact', 'Contact Info', 'Need ICTU? Send us a message or call.') +
+      opt(4, 'about', 'About the App', 'Want to know more about Document Tracking?') +
       '</ul></div>' +
       '<button type="button" class="hd-fab" id="hd-fab" aria-expanded="false" aria-controls="hd-panel" aria-label="Need help?"><span class="hd-q" aria-hidden="true">?</span><span class="hd-tip" aria-hidden="true">Need help?</span></button>' +
       dialog('hd-faq', 'faq', 'Frequently asked questions', faqs()) +
-      dialog('hd-check', 'check', 'Check an ICT job order', checkForm()) +
       dialog('hd-contact', 'contact', 'Contact the ICT Unit', contact()) +
       dialog('hd-about', 'about', 'About Document Tracking', '<div data-about></div>');
     document.body.appendChild(hd);
@@ -339,7 +257,6 @@ const Help = (() => {
       close(false);
       if (d.id === 'hd-about') d.querySelector('[data-about]').innerHTML = about();
       if (d.id === 'hd-contact') prefill(d);
-      if (d.id === 'hd-check') prepCheck(d);
       if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
     }));
     hd.querySelectorAll('.hd-dlg').forEach(d => {
@@ -349,7 +266,6 @@ const Help = (() => {
     });
 
     hd.querySelector('#hd-mail').addEventListener('submit', send);
-    hd.querySelector('#hd-chk').addEventListener('submit', check);
     wireShot(hd.querySelector('#hd-contact'));
   }
 
@@ -389,7 +305,6 @@ const Help = (() => {
       if (!j.ok) throw new Error(j.error || 'Not sent.');
       ok.textContent = 'Sent. Your job order number is ' + j.jo + '. ICTU will get back to you.' +
         (shot && j.screenshot !== true ? ' The screenshot did not go through, so please describe what you saw, or show it to ICTU.' : '');
-      rememberJO(j.jo, f.last.value.trim());
       f.message.value = '';
       requestId = null; requestPrint = '';   // the next message gets a new id
       setShot(null, f);

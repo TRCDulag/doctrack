@@ -8,15 +8,6 @@
  */
 window.CHANGELOG = [
   {
-    version: '1.9.0',
-    date: '2026-12-13',
-    update: 'App files only. No Apps Script change.',
-    changes: [
-      'The Need help? menu has a new choice, Check an ICT job order. Type the JO number and the last name of the requester to see the status, the date of the last update and the office.',
-      'ICT requests you send from Contact Info are remembered on this device, so you can check them again with one tap. The list is cleared when you log out.',
-    ],
-  },
-  {
     version: '1.8.0',
     date: '2026-12-12',
     update: 'App files and Apps Script. Paste the new Code.gs, then deploy a new version.',
