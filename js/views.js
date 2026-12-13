@@ -212,9 +212,11 @@ const Views = (() => {
     const draw = r => {
       const box = el.querySelector('[data-body]'); box.textContent = '';
       const card = h('div', 'card');
-      const t = h('h2', null, 'Job orders of my section '); t.appendChild(h('span', 'count', String(r.jos.length)));
+      // ICTU handles every job order, so the ICT app sends ICTU all of them.
+      const all = /^(ictu|ict unit|information and communications? technology unit)$/i.test(String(App.user.office || '').trim());
+      const t = h('h2', null, all ? 'All ICT job orders ' : 'Job orders of my section '); t.appendChild(h('span', 'count', String(r.jos.length)));
       card.appendChild(t);
-      if (!r.jos.length) card.appendChild(h('p', 'empty', 'Your section has no ICT job orders in the last 90 days.'));
+      if (!r.jos.length) card.appendChild(h('p', 'empty', all ? 'No ICT job orders in the last 90 days.' : 'Your section has no ICT job orders in the last 90 days.'));
       else {
         const ul = h('ul', 'list');
         r.jos.forEach(x => {
