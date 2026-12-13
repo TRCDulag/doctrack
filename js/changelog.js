@@ -8,6 +8,17 @@
  */
 window.CHANGELOG = [
   {
+    version: '1.9.0',
+    date: '2026-12-13',
+    update: 'App files and Apps Script. Add the new Ict.gs file and the changed files, set the ICT_KEY Script Property, then deploy a new version.',
+    changes: [
+      'You can now look up an ICTU job order in Track. Type its number, like ICTU-2026-0123, and you see its status, the date of the last update and the office.',
+      'If the job order is from your own section, you also see the request details and the updates ICTU posted for the requestor.',
+      'New ICT jobs menu item: the ICT job orders of your section that are still open or were finished in the last 90 days. Tap one to open it.',
+      'Staff names, serials and costs of ICTU are never shown here.',
+    ],
+  },
+  {
     version: '1.8.0',
     date: '2026-12-12',
     update: 'App files and Apps Script. Paste the new Code.gs, then deploy a new version.',

@@ -3,6 +3,7 @@
  *
  *   inbox     documents with my office: to receive, and on hand to act on
  *   track     my office's documents; scan, or type a full or short tracking number (10-001, 001) or title words
+ *   ict       job orders of my section from ICTU (#/ict), and one ICTU job order by its JO No. (#/ict/ICTU-2026-0123)
  *   doc       one document: where it is, its route, and the Receive / Release / Print / Void actions
  *   newdoc    log a new document (originating section)
  *   mine      documents my office sent, with their status
@@ -31,6 +32,8 @@ const Views = (() => {
   /** Opens what was scanned or typed: a full tracking number opens the document, anything else searches on Track. */
   function openRef(t) {
     if (!t) return;
+    const jo = ictRef(t);
+    if (jo) return go('#/ict/' + jo);
     const full = QR.extractTrk(t);
     go(full ? '#/doc/' + full : '#/track/' + encodeURIComponent(t));
   }
@@ -88,7 +91,7 @@ const Views = (() => {
   async function track(el, query) {
     el.innerHTML = '<h1>Track a document</h1><div class="card">' +
       '<button class="btn big block" data-scan>' + Icons.scan + ' Scan QR code</button>' +
-      '<p class="muted small" style="text-align:center;margin:12px 0">or type the number (10-001 or 001) or words from the title</p>' +
+      '<p class="muted small" style="text-align:center;margin:12px 0">or type the number (10-001 or 001) or words from the title. An ICTU job order number like ICTU-2026-0123 works too.</p>' +
       '<div class="row"><input type="search" class="grow mono" placeholder="10-001" autocapitalize="characters" data-trk-in>' +
       '<button class="btn" data-go>Find</button></div></div><div data-results>' + loading + '</div>';
     const input = el.querySelector('[data-trk-in]'), out = el.querySelector('[data-results]');
@@ -113,6 +116,8 @@ const Views = (() => {
     };
     const find = () => {
       const v = input.value.trim();
+      const jo = ictRef(v);
+      if (jo) { go('#/ict/' + jo); return; }
       const full = QR.extractTrk(v);
       if (full) { go('#/doc/' + full); return; }
       show(v, true).catch(error);
@@ -122,6 +127,113 @@ const Views = (() => {
     input.addEventListener('search', () => { if (!input.value) show('', false).catch(error); });   // the (x) clear button
     if (query) input.value = query;
     await show(query || '', !!query);
+  }
+
+  // ---------------- ICTU job orders (1.9.0) ----------------
+  // Anyone signed in can type an ICTU JO No. in Track: they see its status, last update and office. Users of the job order's own section also see the
+  // details and the updates ICTU posted for the requestor, and a list of their section's job orders. ICTU decides what is sent (see Ict.gs).
+  // Everything from the server goes in with textContent, never as HTML.
+  const ICT_RE = /^ICTU-(\d{4})-(\d{1,6})$/i;
+  /** 'ictu-2026-12' or ' ICTU 2026 0012 ' -> 'ICTU-2026-0012'; '' when it is not a JO No. */
+  function ictRef(t) {
+    const m = ICT_RE.exec(String(t || '').replace(/[\s_]+/g, '').replace(/^ICTU(?=\d)/i, 'ICTU-').replace(/^(ICTU-\d{4})(?=\d)/i, '$1-'));
+    return m ? 'ICTU-' + m[1] + '-' + m[2].padStart(4, '0') : '';
+  }
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  /** '2026-12-05' -> 'Dec 5, 2026'; '2026-12-05 14:30' -> 'Dec 5, 2026 2:30 PM'; anything else as it is. */
+  function niceDate(t) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(String(t || ''));
+    if (!m) return String(t || '');
+    const d = MON[+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1];
+    return m[4] == null ? d : d + ' ' + ((+m[4]) % 12 || 12) + ':' + m[5] + ' ' + (+m[4] < 12 ? 'AM' : 'PM');
+  }
+  const ictChipClass = s => /^On Hold/.test(s) ? 'hold' : /^(Resolved)/.test(s) ? 'completed' : /^(Closed|Cancelled|Beyond|Joined)/.test(s) ? 'closed' : /^(Received|Referred)/.test(s) ? 'received' : 'transit';
+  /** A DOM element with plain text (never HTML). */
+  function h(tag, cls, text, attrs) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    Object.keys(attrs || {}).forEach(k => e.setAttribute(k, attrs[k]));
+    return e;
+  }
+  const ictChip = status => h('span', 'badge ' + ictChipClass(status), status);
+  const typeText = f => (f.types && f.types.length ? f.types.join(', ') : f.category || 'Job order');
+
+  /** One job order's card: always the short facts; the details and updates when ICTU sent them. */
+  function ictCard(r) {
+    const card = h('div', 'card');
+    const b = r.brief, f = r.full;
+    const head = h('h2', null, b.jo); head.classList.add('mono');
+    card.appendChild(head);
+    const kv = h('dl', 'kv');
+    const row = (k, v) => { kv.appendChild(h('dt', null, k)); const dd = h('dd'); if (v instanceof Node) dd.appendChild(v); else dd.textContent = v; kv.appendChild(dd); };
+    row('Status', ictChip(b.status));
+    row('Last update', niceDate(b.updated));
+    row('Office', b.office);
+    if (f) {
+      row('Request type', typeText(f));
+      if (f.category && f.types && f.types.length) row('Category', f.category);
+      row('Requested by', f.requester + (f.requested ? ', ' + niceDate(f.requested) : ''));
+      if (f.description) row('Description', f.description);
+      if (f.priority) row('Priority', f.priority);
+      row('Received by ICTU', f.received ? niceDate(f.received) : 'Not yet');
+      if (f.target) row('Target date', niceDate(f.target));
+      if (f.onHold) row('On hold', 'Yes');
+      row('Finished', f.finished ? niceDate(f.finished) : 'Not yet');
+    }
+    card.appendChild(kv);
+    if (f) {
+      card.appendChild(h('h3', null, 'Updates from ICTU'));
+      card.lastChild.style.margin = '16px 0 6px';
+      if (f.updates && f.updates.length) {
+        const ul = h('ul', 'list');
+        f.updates.forEach(u => { const li = h('li'); const d = h('div', 'item'); const m = h('div', 'main-txt'); m.appendChild(h('div', 't', u.message)); m.appendChild(h('div', 's', niceDate(u.at))); d.appendChild(m); li.appendChild(d); ul.appendChild(li); });
+        card.appendChild(ul);
+      } else card.appendChild(h('p', 'empty', 'No updates have been posted yet.'));
+    } else {
+      card.appendChild(h('p', 'muted small', 'The full request is shown only to the section that sent it.'));
+    }
+    return card;
+  }
+
+  async function ictOne(el, jo) {
+    el.innerHTML = '<div class="page-head"><div><h1>ICTU job order</h1></div><a class="btn secondary" href="#/ict">My section\'s job orders</a></div><div data-body>' + loading + '</div>';
+    const box = el.querySelector('[data-body]');
+    const r = await Api.call('ictJO', { jo });
+    box.textContent = '';
+    if (!r.found) { const c = h('div', 'card'); c.appendChild(h('p', 'empty', 'No ICTU job order with that number.')); box.appendChild(c); return; }
+    box.appendChild(ictCard(r));
+  }
+
+  async function ict(el, jo) {
+    if (jo) return ictOne(el, jo);
+    el.innerHTML = '<div class="page-head"><div><h1>ICT job orders</h1><p class="muted"></p></div></div><div data-body>' + loading + '</div>';
+    el.querySelector('.muted').textContent = App.user.office;
+    const draw = r => {
+      const box = el.querySelector('[data-body]'); box.textContent = '';
+      const card = h('div', 'card');
+      const t = h('h2', null, 'Job orders of my section '); t.appendChild(h('span', 'count', String(r.jos.length)));
+      card.appendChild(t);
+      if (!r.jos.length) card.appendChild(h('p', 'empty', 'Your section has no ICT job orders in the last 90 days.'));
+      else {
+        const ul = h('ul', 'list');
+        r.jos.forEach(x => {
+          const li = h('li'), a = h('a', 'item', null, { href: '#/ict/' + encodeURIComponent(x.brief.jo) });
+          const m = h('div', 'main-txt'), s1 = h('div', 's'), s2 = h('div', 's');
+          m.appendChild(h('div', 't', typeText(x.full)));
+          s1.appendChild(h('span', 'mono', x.brief.jo)); s1.appendChild(document.createTextNode(' · ' + x.full.requester));
+          s2.appendChild(ictChip(x.brief.status)); s2.appendChild(h('span', null, 'Requested ' + niceDate(x.full.requested.slice(0, 10))));
+          m.appendChild(s1); m.appendChild(s2); a.appendChild(m);
+          const right = h('div', 'r'); right.appendChild(h('span', 'when', 'Updated ' + niceDate(x.brief.updated)));
+          right.insertAdjacentHTML('beforeend', CHEV); a.appendChild(right);
+          li.appendChild(a); ul.appendChild(li);
+        });
+        card.appendChild(ul);
+        card.appendChild(h('p', 'muted small', 'Open ones, and those finished in the last 90 days. Newest first, up to 100.'));
+      }
+      box.appendChild(card);
+    };
+    await fresh('ict', 'ictSectionJOs', {}, draw);
   }
 
   // ---------------- one document ----------------
@@ -779,5 +891,5 @@ const Views = (() => {
     });
   }
 
-  return { inbox, track, doc, newdoc, mine, reports, account, admin, signatureSetup, forget };
+  return { inbox, track, ict, doc, newdoc, mine, reports, account, admin, signatureSetup, forget };
 })();
